@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClipDrop - P2P Clipboard & File Sharing</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcode/1.5.3/qrcode.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+    <div class="container mx-auto px-4 py-6 max-w-4xl">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-3xl font-bold text-gray-800 mb-2">ClipDrop</h1>
+            <p class="text-gray-600">Secure P2P Clipboard & File Sharing</p>
+        </header>
+
+        <!-- Connection Status -->
+        <div class="bg-white rounded-lg shadow-md p-4 mb-6">
+            <div class="flex items-center justify-between">
+                <div class="flex items-center space-x-2">
+                    <div id="connectionStatus" class="w-3 h-3 bg-red-500 rounded-full"></div>
+                    <span id="statusText" class="text-sm text-gray-600">Initializing...</span>
+                </div>
+                <div class="text-sm text-gray-500">
+                    Connected Peers: <span id="peerCount" class="font-semibold">0</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="bg-white rounded-lg shadow-md mb-6">
+            <div class="border-b border-gray-200">
+                <nav class="flex space-x-8">
+                    <button id="clipboardTab" class="tab-button py-3 px-4 text-sm font-medium border-b-2 border-blue-500 text-blue-600">
+                        Clipboard
+                    </button>
+                    <button id="filesTab" class="tab-button py-3 px-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                        Files
+                    </button>
+                    <button id="peersTab" class="tab-button py-3 px-4 text-sm font-medium border-b-2 border-transparent text-gray-500 hover:text-gray-700">
+                        Peers & QR
+                    </button>
+                </nav>
+            </div>
+
+            <!-- Clipboard Tab -->
+            <div id="clipboardContent" class="tab-content p-6">
+                <div class="space-y-4">
+                    <!-- Text Input -->
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-2">Share Text</label>
+                        <textarea 
+                            id="textInput" 
+                            placeholder="Type or paste text here..."
+                            class="w-full h-32 p-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent resize-none"
+                        ></textarea>
+                    </div>
+
+                    <!-- Send Options -->
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <div class="flex-1">
+                            <select id="recipientSelect" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                <option value="broadcast">Broadcast to All Peers</option>
+                            </select>
+                        </div>
+                        <button 
+                            id="sendTextBtn" 
+                            class="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                            Send Text
+                        </button>
+                    </div>
+
+                    <!-- Message History -->
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-700 mb-3">Message History</h3>
+                        <div id="messageHistory" class="bg-gray-50 rounded-lg p-4 h-64 overflow-y-auto space-y-2">
+                            <p class="text-gray-500 text-sm">No messages yet...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Files Tab -->
+            <div id="filesContent" class="tab-content p-6 hidden">
+                <div class="space-y-4">
+                    <!-- File Upload Area -->
+                    <div 
+                        id="dropZone" 
+                        class="border-2 border-dashed border-gray-300 rounded-lg p-8 text-center hover:border-blue-500 transition-colors cursor-pointer"
+                    >
+                        <svg class="w-12 h-12 text-gray-400 mx-auto mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <p class="text-gray-600 mb-2">Drag & drop files here or click to browse</p>
+                        <input type="file" id="fileInput" multiple class="hidden">
+                        <button class="text-blue-600 hover:text-blue-700 font-medium">Choose Files</button>
+                    </div>
+
+                    <!-- File Send Options -->
+                    <div class="flex flex-col sm:flex-row gap-3">
+                        <div class="flex-1">
+                            <select id="fileRecipientSelect" class="w-full p-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500">
+                                <option value="broadcast">Broadcast to All Peers</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <!-- File Transfer Status -->
+                    <div id="fileTransfers" class="space-y-2">
+                        <!-- File transfer items will be added here dynamically -->
+                    </div>
+
+                    <!-- Received Files -->
+                    <div>
+                        <h3 class="text-sm font-medium text-gray-700 mb-3">Received Files</h3>
+                        <div id="receivedFiles" class="bg-gray-50 rounded-lg p-4 space-y-2">
+                            <p class="text-gray-500 text-sm">No files received yet...</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Peers Tab -->
+            <div id="peersContent" class="tab-content p-6 hidden">
+                <div class="grid md:grid-cols-2 gap-6">
+                    <!-- QR Code Section -->
+                    <div class="text-center">
+                        <h3 class="text-lg font-medium text-gray-800 mb-4">Share Your Session</h3>
+                        <div class="bg-white border-2 border-gray-200 rounded-lg p-4 inline-block mb-4">
+                            <canvas id="qrCode" class="mx-auto"></canvas>
+                        </div>
+                        <p class="text-sm text-gray-600 mb-2">Others can scan this QR code to connect</p>
+                        <button 
+                            id="regenerateQRBtn" 
+                            class="text-xs text-blue-600 hover:text-blue-800 mb-4"
+                        >
+                            🔄 Regenerate QR Code
+                        </button>
+                        
+                        <!-- Shareable Link Section -->
+                        <div id="shareSection" class="bg-gray-50 rounded-lg p-4 mb-4">
+                            <h4 class="text-sm font-medium text-gray-700 mb-2">Or share this link:</h4>
+                            <div class="flex gap-2 mb-2">
+                                <input 
+                                    id="shareableLink" 
+                                    type="text" 
+                                    readonly 
+                                    class="flex-1 p-2 text-xs bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500"
+                                    placeholder="Generating link..."
+                                >
+                                <button 
+                                    id="copyLinkBtn" 
+                                    class="px-3 py-2 bg-blue-600 text-white text-xs rounded-lg hover:bg-blue-700 focus:ring-2 focus:ring-blue-500"
+                                    title="Copy link"
+                                >
+                                    📋
+                                </button>
+                            </div>
+                            <button 
+                                id="shareLinkBtn" 
+                                class="w-full px-4 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 focus:ring-2 focus:ring-green-500"
+                            >
+                                📤 Share Link
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Connected Peers List -->
+                    <div>
+                        <h3 class="text-lg font-medium text-gray-800 mb-4">Connected Peers</h3>
+                        <div id="peersList" class="space-y-2">
+                            <div class="bg-gray-50 rounded-lg p-4">
+                                <p class="text-gray-500 text-sm">No peers connected yet...</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 space-y-2"></div>
+
+    <script src="app.js"></script>
+</body>
+</html>
